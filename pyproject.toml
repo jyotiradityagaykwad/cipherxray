@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cipherxray"
+version = "1.0.0"
+description = "Defensive cryptanalysis, S-box/diffusion, and algebraic constraint-solver workbench."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.24,<3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+cipherxray = "cipherxray.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cipherxray*"]
+
+[tool.setuptools.package-data]
+cipherxray = ["web/*.html", "web/*.css", "web/*.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

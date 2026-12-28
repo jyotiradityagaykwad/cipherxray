@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CipherXRay — Cryptanalysis, Diffusion &amp; SolverCore Workbench</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">CX</div>
+        <div>
+          <div class="brand-title">CipherXRay</div>
+          <div class="brand-sub">Defensive Crypto &amp; SAT Lab</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Workbench Modules">
+        <button class="nav-btn active" data-tab="overview">Command Deck</button>
+        <button class="nav-btn" data-tab="xray">Predicate X-Ray</button>
+        <button class="nav-btn" data-tab="solver">SolverCore Lab</button>
+        <button class="nav-btn" data-tab="sbox">S-Box &amp; Diffusion</button>
+        <button class="nav-btn" data-tab="latcode">Zeta / Codes / LLL</button>
+        <button class="nav-btn" data-tab="otp">Blue-Team 2FA Audit</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="pill ok">127.0.0.1 • CSP STRICT</div>
+        <p class="disclaimer-mini">
+          Offline defensive research tool for Boolean predicates, S-boxes, cipher diffusion,
+          constraint solving, and RFC 6238 compliance. Does not crack real AES/SHA-256 or live systems.
+        </p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Command Deck</h1>
+          <p id="page-subtitle" class="muted">Live comparative benchmark across verified cryptographic predicates (c = 2.0, balanced secrets).</p>
+        </div>
+        <div class="topbar-actions">
+          <span id="status-badge" class="pill neutral">Ready</span>
+        </div>
+      </header>
+
+      <!-- TAB 1: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel active">
+        <div class="kpi-grid" id="overview-kpis"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <h2>Attack Exponent Comparison (c = 2.0)</h2>
+              <span class="badge">Lower = Easier to Attack</span>
+            </div>
+            <div id="overview-chart" class="chart-box"></div>
+            <div class="legend">
+              <span><i class="swatch c-cyan"></i>MS-Dumer (max lin bias)</span>
+              <span><i class="swatch c-amber"></i>Dinur MQ</span>
+              <span><i class="swatch c-rose"></i>Closed-Loop u&le;3 (n=100)</span>
+              <span><i class="swatch c-emerald"></i>Quantum Grover</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h2>Honest Scope &amp; Research Status</h2>
+              <span class="badge warn">Automated Audit</span>
+            </div>
+            <ul class="bullet-list">
+              <li><strong>SolverCore Discovery:</strong> u &le; 3 subset affine-hull peeling + tail-hash GF(2) RREF + peeling-pressure greedy collapses P5 to ~0.10n and all k=13 predicates near ~0.40n at c=2.0.</li>
+              <li><strong>Syzygy Correction:</strong> Measures exact lifted annihilator independence (flagging when naive BFS-XL underestimates hardness).</li>
+              <li><strong>Expander Check Fixed:</strong> Uses Individualize-and-Refine (I&amp;R) instead of 1-WL (which cannot split regular graphs) and accurately labels expected 4-cycles.</li>
+              <li><strong>Out of Scope:</strong> Formal P &ne; NP proofs, full-round AES-256 / SHA-256 / RSA / Argon2, live target probing, or human external penetration testing.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Verified Predicate Matrix</h2>
+            <button class="btn secondary" id="btn-refresh-overview">Recompute Snapshot</button>
+          </div>
+          <div class="table-wrap" id="overview-table"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PREDICATE X-RAY -->
+      <section id="tab-xray" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2>Configure Predicate X-Ray</h2>
+            <span class="badge">Zero-eval Safe Parser</span>
+          </div>
+          <div class="form-grid">
+            <label>Input Mode
+              <select id="xray-mode">
+                <option value="preset">Built-in Preset</option>
+                <option value="expr">Boolean Formula (x1..x13)</option>
+                <option value="tt">Binary Truth Table (2^k bits)</option>
+              </select>
+            </label>
+            <label id="xray-preset-wrap">Preset
+              <select id="xray-preset"></select>
+            </label>
+            <label id="xray-expr-wrap" class="hidden span-2">Formula (operators: ^ &amp; | ~ ! MAJ() XOR() AND() OR() NOT())
+              <input id="xray-expr" type="text" placeholder="x1 ^ x2 ^ x3 ^ (x4 &amp; x5)" value="x1 ^ x2 ^ MAJ(x3, x4, x5)">
+            </label>
+            <label id="xray-tt-wrap" class="hidden span-2">Binary Truth Table (length 2^k, 2 &le; k &le; 13)
+              <textarea id="xray-tt" rows="2" placeholder="0110..."></textarea>
+            </label>
+            <label>Stretch c = m/n
+              <input id="xray-stretch" type="number" min="1.0" max="8.0" step="0.1" value="2.0">
+            </label>
+            <label>Gate Count S(P) (optional)
+              <input id="xray-gates" type="number" min="1" max="2000" step="1" placeholder="auto">
+            </label>
+          </div>
+          <div class="actions-row">
+            <button class="btn primary" id="btn-run-xray">Run Full X-Ray</button>
+            <button class="btn secondary" id="btn-export-xray" disabled>Export JSON Report</button>
+          </div>
+          <div id="xray-alerts" class="alerts-stack"></div>
+        </div>
+
+        <div class="kpi-grid" id="xray-kpis"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>Classical &amp; Post-Quantum Estimators</h2></div>
+            <div id="xray-est-chart" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Secret-Weight Sweep (p = 0.1 .. 0.9)</h2><span class="badge">Detects Skew Collapse</span></div>
+            <div id="xray-sweep-chart" class="chart-box"></div>
+            <div class="legend">
+              <span><i class="swatch c-cyan"></i>MS-Dumer</span>
+              <span><i class="swatch c-amber"></i>Sparse-ISD</span>
+              <span><i class="swatch c-emerald"></i>Entropy H2(p)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>Walsh Energy by Degree</h2></div>
+            <div id="xray-energy-chart" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Exact Metrics &amp; Notes</h2></div>
+            <div id="xray-details" class="details-box muted">Run an X-Ray to inspect bounds, Parseval floor, Sarkar-Maitra divisibility, LPN capacity, and post-quantum notes.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SOLVERCORE LAB -->
+      <section id="tab-solver" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2>SolverCore — Affine-Hull Closed-Loop &amp; Blind DPLL</h2>
+            <span class="badge">Soundness-Asserted</span>
+          </div>
+          <div class="form-grid">
+            <label>Predicate Preset
+              <select id="solve-preset"></select>
+            </label>
+            <label>Variables n (8..400)
+              <input id="solve-n" type="number" min="8" max="400" step="10" value="120">
+            </label>
+            <label>Stretch c = m/n (1.0..8.0)
+              <input id="solve-c" type="number" min="1.0" max="8.0" step="0.1" value="2.0">
+            </label>
+            <label>Max Peeling u
+              <select id="solve-max-u">
+                <option value="2">u &le; 2</option>
+                <option value="3" selected>u &le; 3 (Affine Hull)</option>
+                <option value="4">u &le; 4 (Experimental!)</option>
+              </select>
+            </label>
+            <label>Blind DPLL n (0 = skip, max 40)
+              <input id="solve-blind-n" type="number" min="0" max="40" step="2" value="24">
+            </label>
+            <label class="checkbox-row">
+              <input id="solve-tail" type="checkbox" checked> Tail-Hash 2-Var Aliases
+            </label>
+            <label class="checkbox-row">
+              <input id="solve-greedy" type="checkbox" checked> Peeling-Pressure Greedy
+            </label>
+            <label class="checkbox-row">
+              <input id="solve-compare" type="checkbox"> Compare u&le;3 vs u&le;4
+            </label>
+          </div>
+          <div class="actions-row">
+            <button class="btn primary" id="btn-run-solver">Run SolverCore</button>
+            <button class="btn secondary" id="btn-run-birthday">Run P5 Birthday O(n&sup3;) Demo</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="solver-kpis"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>Expander &amp; Rigidity Audit (Fixed I&amp;R)</h2></div>
+            <div id="solver-expander" class="details-box muted">Run SolverCore to inspect regularity, 4-cycles vs expected, SVD spectral gap, I&amp;R stabilizer/Aut(G), greedy boundary expansion, and Graph Schur-Square.</div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Wrong-Branch, Blind DPLL &amp; Showdown</h2></div>
+            <div id="solver-extra" class="details-box muted">Run SolverCore (or P5 Birthday Demo) to verify zero false positives and true blind search tree cost.</div>
+            <div id="solver-compare-chart" class="chart-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: S-BOX & DIFFUSION -->
+      <section id="tab-sbox" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>S-Box DDT / LAT Auditor</h2></div>
+            <div class="form-grid">
+              <label>Preset S-Box
+                <select id="sbox-preset"></select>
+              </label>
+              <label class="span-2">Or custom 4-bit S-box (16 ints, 0..15, comma-separated)
+                <input id="sbox-custom" type="text" placeholder="12,5,6,11,9,0,10,13,3,14,15,8,4,7,1,2">
+              </label>
+            </div>
+            <div class="actions-row">
+              <button class="btn primary" id="btn-run-sbox">Audit S-Box</button>
+            </div>
+            <div id="sbox-summary" class="details-box muted">Select a preset or paste a 4-bit table.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>Feistel gcd(stride, w) Diffusion Radar</h2></div>
+            <div class="form-grid">
+              <label>Rounds (1..8)
+                <input id="diff-rounds" type="number" min="1" max="8" value="5">
+              </label>
+              <label>AND Stride (1..5)
+                <input id="diff-stride" type="number" min="1" max="5" value="2">
+              </label>
+              <label>XOR Shift (1..5)
+                <input id="diff-xorshift" type="number" min="1" max="5" value="3">
+              </label>
+            </div>
+            <div class="actions-row">
+              <button class="btn primary" id="btn-run-diffusion">Scan Wiring Seam</button>
+            </div>
+            <div id="diff-summary" class="details-box muted">Compare stride=3 (3 isolated islands!) vs stride=1 (unified ring).</div>
+            <div id="diff-chart" class="chart-box"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>DDT Heatmap (4-bit)</h2></div>
+            <div id="sbox-ddt" class="heatmap-box muted">Run S-Box audit.</div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>LAT |Bias| Heatmap (4-bit)</h2></div>
+            <div id="sbox-lat" class="heatmap-box muted">Run S-Box audit.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: ZETA / CODES / LLL -->
+      <section id="tab-latcode" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>Williams Fast Zeta / SOS Engine</h2></div>
+            <div class="form-grid">
+              <label>Subsets k (2^k states, 4..14)
+                <input id="zeta-k" type="number" min="4" max="14" value="12">
+              </label>
+            </div>
+            <div class="actions-row">
+              <button class="btn primary" id="btn-run-zeta">Run Zeta/SOS Benchmark</button>
+            </div>
+            <div id="zeta-out" class="details-box muted">Measures O(k*2^k) fast transform against O(3^k) subset enumeration.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>Schur-Square &amp; CJLOSS LLL Audit</h2></div>
+            <div class="form-grid">
+              <label>Subset-Sum n (4..14)
+                <input id="lc-n" type="number" min="4" max="14" value="8">
+              </label>
+              <label>Weight bits (16..80; try 60 vs 16)
+                <input id="lc-bits" type="number" min="16" max="80" value="48">
+              </label>
+            </div>
+            <div class="actions-row">
+              <button class="btn primary" id="btn-run-latcode">Run Code &amp; Lattice Audit</button>
+            </div>
+            <div id="latcode-out" class="details-box muted">Exposes scrambled Reed-Solomon codes and tests LLL density transition.</div>
+            <div id="schur-chart" class="chart-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: BLUE-TEAM 2FA AUDIT -->
+      <section id="tab-otp" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2>Defensive OTP / 2FA Compliance Self-Test</h2>
+            <span class="badge ok">Ephemeral CSPRNG Keys</span>
+          </div>
+          <p class="muted">
+            Offline test comparing intentionally weak degree-1/degree-2 custom OTP toys against RFC 6238 HMAC-SHA256
+            with replay blocking and constant-time comparison. Zero real secrets or live endpoints involved.
+          </p>
+          <div class="actions-row">
+            <button class="btn primary" id="btn-run-otp">Run Compliance Audit</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="otp-kpis"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>Low-Degree Fourier Energy (&le; 3) vs Random</h2></div>
+            <div id="otp-chart" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Security Controls Checklist</h2></div>
+            <div id="otp-details" class="details-box muted">Run compliance audit to view controls.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
