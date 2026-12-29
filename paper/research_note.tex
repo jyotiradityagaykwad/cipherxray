@@ -1,0 +1,86 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,hyperref,array}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue}
+
+\title{Empirical Scaling of Exact $u \le 4$ Subset Affine-Hull Peeling on 13-Input Local Goldreich-Style Predicates (and Methodological Pitfalls)}
+\author{Jyotiraditya Gaykwad \\ \small Draft prepared with automated AI-assisted tooling; verify all equations, scripts, and citations independently}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Local $k$-ary Boolean predicates evaluated on sparse expanding hypergraphs underpin Goldreich-style one-way functions and pseudorandom generators. We present a reproducible empirical benchmark comparing exact $u \le 3$ and $u \le 4$ subset affine-hull peeling coupled with non-pivot tail-hash incremental $\mathbb{F}_2$ reduced row echelon form (RREF) and $2^{-(u-1)}$ peeling-pressure greedy branching across four balanced $k=13$ predicates (\texttt{P13\_MM}, \texttt{P13\_IS\_Maj}, \texttt{XOR6\_MAJ7}, and \texttt{P13\_IS\_Inv}), plus two $k=5$ baselines (\texttt{P5}, \texttt{XM5}). Across 160 paired runs ($n \in \{200, 400\}$, $c = m/n \in \{1.1, 2.0\}$, identical hypergraphs and balanced secrets per seed, 0 wrong-branch false positives), upgrading from $u \le 3$ to $u \le 4$ yields a small, consistent edge on \texttt{P13\_MM} ($-0.0027$ to $-0.0033$ avg $\Delta g/n$), \texttt{P13\_IS\_Maj} ($-0.0023$ to $-0.0027$), and \texttt{P13\_IS\_Inv} ($-0.0043$ to $-0.0055$), while leaving \texttt{XOR6\_MAJ7} effectively flat ($0$ partial $u=4$ peels at $c=2.0$). An extended $n=100\dots 600$ scaling check at $c=2.0$ (184 runs, 0 false positives) confirms linear growth of partial $u=4$ peels on both Indirect-Sum predicates (\texttt{P13\_IS\_Inv}: $0.4144 \to 0.4011$ at $n=600$; \texttt{P13\_IS\_Maj}: $0.3872 \to 0.3750$). We also document seven concrete mathematical and implementation bugs caught during verification. Large-$n$ results report oracle-guided closed-loop branching rates $g/n$, not blind-DPLL proofs at $n=400$ or asymptotic complexity claims.
+\end{abstract}
+
+\section{Evaluated Predicates}
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Predicate & $k$ & Gates $S(P)$ & $\mathrm{res}(P)$ & $\deg(P)$ & $\mathrm{AI}(P)$ & $\mu(P,1\oplus P)$ & $\varepsilon_{\max}$ & Syzygy Loss \\
+\midrule
+\texttt{P5} & 5 & 4 & 2 & 2 & 2 & 3/3 & 0.500000 & 40.0\% \\
+\texttt{XM5} & 5 & 6 & 2 & 2 & 2 & 3/3 & 0.500000 & 40.0\% \\
+\texttt{XOR6\_MAJ7} & 13 & 22 & 6 & 4 & 4 & 35/35 & 0.312500 & 41.8\% \\
+\texttt{P13\_MM} & 13 & 25 & 2 & 4 & 3 & 4/4 & 0.031250 & 11.5\% \\
+\texttt{P13\_IS\_Maj} & 13 & 50 & 3 & 7 & 5 & 19/19 & 0.078125 & 30.4\% \\
+\texttt{P13\_IS\_Inv} & 13 & $\sim$95 & 2 & 10 & 5 & 4/4 & 0.031250 & 7.7\% \\
+\bottomrule
+\end{tabular}
+\caption{Exact Boolean properties of the six built-in predicates verified by \texttt{CipherXRay}.}
+\end{table}
+
+On \texttt{P5}, the birthday-collision attack at $m = 2.0 \cdot 32^{1.5} = 362$ recovers the planted 32-bit secret in 3.32\,ms (102 collisions, rank 31/32, even-parity $1^n$ kernel).
+
+\section{Method}
+Each constraint reduces modulo the parity Union-Find forest to $u$ free roots. For $u \le u_{\max} \in \{3,4\}$, all $2^u$ inputs are enumerated to form the surviving set $S_a$, and every non-empty mask $M$ with constant parity across $S_a$ is extracted into an incremental $\mathbb{F}_2$ RREF. Because pivot bits appear in no other row, every 2-variable alias comes from either a weight-2 row or two rows sharing the exact non-pivot tail $\mathrm{mask}_r \oplus 2^{p_r}$, enabling $O(1)$ amortized alias extraction. Greedy branching picks the unpinned root maximizing $\sum_{a \ni v} 2^{-(u_a-1)}$. Wrong-branch checkpoints at depths $0, \lfloor n/6 \rfloor, \lfloor n/3 \rfloor$ verify zero false positives across all runs.
+
+\section{Paired Benchmark Results}
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrcrr@{}}
+\toprule
+Predicate & $c$ & $n$ & $u \le 3$ & $u \le 4$ & $\Delta$ ($u_4{-}u_3$) & W/L/T & Partial/Ret & FP \\
+\midrule
+\texttt{P13\_MM} & 1.1 & 200 & 0.4580 & 0.4520 & $-0.0060$ & 2/0/3 & 0.2/21.2 & 0 \\
+\texttt{P13\_MM} & 1.1 & 400 & 0.4510 & 0.4515 & $+0.0005$ & 3/1/1 & 0.0/49.2 & 0 \\
+\texttt{P13\_MM} & 2.0 & 200 & 0.4040 & 0.3990 & $-0.0050$ & 3/0/2 & 0.4/23.4 & 0 \\
+\texttt{P13\_MM} & 2.0 & 400 & 0.3865 & 0.3850 & $-0.0015$ & 2/2/1 & 0.6/56.0 & 0 \\
+\texttt{P13\_IS\_Maj} & 1.1 & 200 & 0.4560 & 0.4530 & $-0.0030$ & 3/1/1 & 6.2/16.2 & 0 \\
+\texttt{P13\_IS\_Maj} & 1.1 & 400 & 0.4500 & 0.4475 & $-0.0025$ & 2/2/1 & 13.6/33.2 & 0 \\
+\texttt{P13\_IS\_Maj} & 2.0 & 200 & 0.3900 & 0.3870 & $-0.0030$ & 2/1/2 & 5.6/18.2 & 0 \\
+\texttt{P13\_IS\_Maj} & 2.0 & 400 & 0.3835 & 0.3820 & $-0.0015$ & 3/2/0 & 13.8/40.0 & 0 \\
+\texttt{XOR6\_MAJ7} & 1.1 & 200 & 0.4590 & 0.4590 & $+0.0000$ & 0/0/5 & 0.0/20.2 & 0 \\
+\texttt{XOR6\_MAJ7} & 1.1 & 400 & 0.4520 & 0.4515 & $-0.0005$ & 1/0/4 & 0.4/41.0 & 0 \\
+\texttt{XOR6\_MAJ7} & 2.0 & 200 & 0.4010 & 0.4010 & $+0.0000$ & 0/0/5 & 0.0/18.8 & 0 \\
+\texttt{XOR6\_MAJ7} & 2.0 & 400 & 0.3985 & 0.3985 & $+0.0000$ & 0/0/5 & 0.0/42.0 & 0 \\
+\texttt{P13\_IS\_Inv} & 1.1 & 200 & 0.4800 & 0.4660 & $-0.0140$ & 4/1/0 & 7.2/10.4 & 0 \\
+\texttt{P13\_IS\_Inv} & 1.1 & 400 & 0.4645 & 0.4675 & $+0.0030$ & 1/4/0 & 15.2/22.8 & 0 \\
+\texttt{P13\_IS\_Inv} & 2.0 & 200 & 0.4190 & 0.4130 & $-0.0060$ & 3/0/2 & 11.0/14.6 & 0 \\
+\texttt{P13\_IS\_Inv} & 2.0 & 400 & 0.4165 & 0.4140 & $-0.0025$ & 3/1/1 & 19.4/28.6 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Paired oracle-guided closed-loop branching rates across seeds $[11,22,33,44,55]$ (\texttt{benchmarks/u3\_vs\_u4\_results.json}).}
+\end{table}
+
+Extended $n=100\dots 600$ scaling at $c=2.0$ (184 paired runs, 0 false positives): \texttt{P13\_IS\_Inv} (16W/1L/6T, $0.4144 \to 0.4011$ at $n=600$), \texttt{P13\_IS\_Maj} (16W/4L/3T, $0.3872 \to 0.3750$), \texttt{P13\_MM} (11W/3L/9T, $0.3872 \to 0.3811$), and \texttt{XOR6\_MAJ7} (3W/1L/19T, $0.3983 \to 0.3967$, 0 partial peels).
+
+\section{Methodological Pitfalls \& Bugs Fixed}
+\begin{enumerate}
+\item \textbf{Factor-of-2 bug in \texttt{random\_gpl\_u1\_u2}:} Using $\binom{k}{2}$ instead of $k(k-1)$ overestimated the exponent by $+0.0566$ at $k=5$ ($0.1992 \to 0.1426$) and $+0.0362$ at $k=13$ ($0.5755 \to 0.5394$). Exact planted $P(v \text{ pinned} \mid u=2) = 0.25$.
+\item \textbf{Domain guard in \texttt{sparse\_deficit\_isd}:} Returning $\infty$ when $c \cdot q_{\mathrm{lin}} \le 1$ crashed strict JSON responses; fixed to return \texttt{None}.
+\item \textbf{Unbalanced \texttt{bfs\_xl\_raw} weighting:} Replaced 50/50 averaging with $p_1 \mu(P) + (1-p_1)\mu(1\oplus P)$.
+\item \textbf{Local lifted syzygy loss:} Measures 7.7\%--41.8\% dependence among $\{x_i g\}$ with pigeonhole cap flagging.
+\item \textbf{Regular-graph rigidity \& 4-cycles:} Replaced 1-WL with Individualize-and-Refine (I\&R); corrected \texttt{expected\_ov2} label to \texttt{expected\_4cyc}.
+\item \textbf{Hypergraph feasibility:} Added explicit $m \le \binom{n}{k}$ validation on both main $n$ and \texttt{blind\_n}.
+\item \textbf{Server/audit hardening:} Exact \texttt{Host}/\texttt{Origin}/\texttt{Sec-Fetch-Site} checks, body/job deadlines, connection caps, Feistel precedence fix, 7/8-bit non-bijective LAT zero-mask exclusion, and graceful half-close on early HTTP 413 responses.
+\end{enumerate}
+
+\section{Reproducibility \& Limitations}
+Run \texttt{python -m pytest -q} (34/34 passing in \texttt{CipherXRay}) and \texttt{python benchmarks/u3\_vs\_u4\_benchmark.py}. This note reports oracle-guided $g/n$ on small seed counts (3--5 seeds), not asymptotic proofs or blind-DPLL trees at $n=400$. References to Goldreich (2000), Sarkar (arXiv:2510.01720), Dinur (2021), Bardet--Faug\`ere--Salvy, and Carlet must be verified directly before public submission.
+
+\end{document}
